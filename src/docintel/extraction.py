@@ -32,7 +32,13 @@ class ExtractionResult:
 def _errors(e: ValidationError | json.JSONDecodeError) -> list[str]:
     if isinstance(e, json.JSONDecodeError):
         return [f"not valid JSON: {e.msg} at position {e.pos}"]
-    return [f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in e.errors()[:8]]
+    out = []
+    for err in e.errors()[:8]:
+        if err["type"] == "json_invalid":
+            out.append(f"not valid JSON: {err['msg']}")
+        else:
+            out.append(f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}")
+    return out
 
 
 async def extract_structured(

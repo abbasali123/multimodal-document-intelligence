@@ -41,7 +41,7 @@ _DOB = re.compile(
     rf"(?:date of birth|birth date|birthdate|d\.?o\.?b\.?|born)\.?\s*[:\-]?\s*({_DATE})", re.I
 )
 _NAME = re.compile(
-    r"(?:bill(?:ed)? to|full name|given names?|surname|cardholder|customer|attn|name)\s*[:\-]?\s*"
+    r"(?i:bill(?:ed)? to|full name|given names?|surname|cardholder|customer|attn|name)\s*[:\-]?\s*"
     r"((?:[A-Z][a-zA-Z'\-]+)(?:\s+[A-Z][a-zA-Z'\-]+){1,3})"
 )
 _IDNUM = re.compile(

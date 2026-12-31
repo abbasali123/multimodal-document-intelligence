@@ -151,7 +151,11 @@ def score_fields(extraction: dict[str, Any], pages: list[OcrPage]) -> list[Field
         if kind and norm is None:
             conf = min(conf, 0.4)
             issues.append(f"could not read this as a {kind}")
-        scores.append(FieldScore(name, value, norm, mconf, g, round(oc, 3), round(conf, 3), g > 0, False, issues))
+        scores.append(
+            FieldScore(
+                name, value, norm, mconf, g, round(oc, 3), round(conf, 3), g > 0, False, issues
+            )
+        )
     return scores
 
 
@@ -174,7 +178,12 @@ def _money(extraction: dict[str, Any], name: str) -> Decimal | None:
     return parse_money(extraction["fields"].get(name, {}).get("value"))
 
 
-def validate(doc_type: DocType, extraction: dict[str, Any], tolerance: float = 0.02, today: date | None = None) -> list[Issue]:
+def validate(
+    doc_type: DocType,
+    extraction: dict[str, Any],
+    tolerance: float = 0.02,
+    today: date | None = None,
+) -> list[Issue]:
     issues: list[Issue] = []
     f = extraction["fields"]
     tol = Decimal(str(tolerance))
@@ -182,7 +191,9 @@ def validate(doc_type: DocType, extraction: dict[str, Any], tolerance: float = 0
     for name in REQUIRED_FIELDS.get(doc_type, []):
         v = f.get(name, {}).get("value")
         if v is None or not str(v).strip():
-            issues.append(Issue("error", name, "missing_required", f"required field '{name}' was not found"))
+            issues.append(
+                Issue("error", name, "missing_required", f"required field '{name}' was not found")
+            )
 
     for name, raw in f.items():
         v, kind = raw["value"], FIELD_KINDS.get(name)
@@ -195,9 +206,13 @@ def validate(doc_type: DocType, extraction: dict[str, Any], tolerance: float = 0
         elif kind == "currency" and (normalize_currency(v) or "") not in CURRENCIES:
             issues.append(Issue("error", name, "bad_currency", f"'{v}' is not a known currency"))
         elif kind == "iban" and not iban_ok(v):
-            issues.append(Issue("warning", name, "iban_checksum", "IBAN checksum does not validate"))
+            issues.append(
+                Issue("warning", name, "iban_checksum", "IBAN checksum does not validate")
+            )
         elif kind == "card" and not luhn_ok(v):
-            issues.append(Issue("warning", name, "card_checksum", "card number fails the Luhn check"))
+            issues.append(
+                Issue("warning", name, "card_checksum", "card number fails the Luhn check")
+            )
         elif kind == "email" and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v.strip()):
             issues.append(Issue("warning", name, "bad_email", f"'{v}' is not an e-mail address"))
 
@@ -205,34 +220,77 @@ def validate(doc_type: DocType, extraction: dict[str, Any], tolerance: float = 0
     amounts = [parse_money(i.get("amount")) for i in items]
 
     if doc_type is DocType.invoice:
-        sub, tax, total = _money(extraction, "subtotal"), _money(extraction, "tax"), _money(extraction, "total")
+        sub, tax, total = (
+            _money(extraction, "subtotal"),
+            _money(extraction, "tax"),
+            _money(extraction, "total"),
+        )
         if sub is not None and total is not None:
             expected = sub + (tax or Decimal(0))
             if abs(expected - total) > tol:
-                issues.append(Issue("error", "total", "totals_mismatch",
-                                    f"subtotal {sub} + tax {tax or 0} = {expected}, but the total is {total}"))
+                issues.append(
+                    Issue(
+                        "error",
+                        "total",
+                        "totals_mismatch",
+                        f"subtotal {sub} + tax {tax or 0} = {expected}, but the total is {total}",
+                    )
+                )
         if sub is not None and amounts and all(a is not None for a in amounts):
             line_sum = sum(a for a in amounts if a is not None)
             if abs(line_sum - sub) > tol:
-                issues.append(Issue("error", "subtotal", "lines_mismatch",
-                                    f"line items add up to {line_sum}, but the subtotal is {sub}"))
+                issues.append(
+                    Issue(
+                        "error",
+                        "subtotal",
+                        "lines_mismatch",
+                        f"line items add up to {line_sum}, but the subtotal is {sub}",
+                    )
+                )
         for i, it in enumerate(items):
-            q, u, a = parse_money(it.get("quantity")), parse_money(it.get("unit_price")), parse_money(it.get("amount"))
+            q, u, a = (
+                parse_money(it.get("quantity")),
+                parse_money(it.get("unit_price")),
+                parse_money(it.get("amount")),
+            )
             if q is not None and u is not None and a is not None and abs(q * u - a) > tol:
-                issues.append(Issue("warning", f"line_items[{i}]", "line_math", f"{q} x {u} is not {a}"))
+                issues.append(
+                    Issue("warning", f"line_items[{i}]", "line_math", f"{q} x {u} is not {a}")
+                )
         inv, due = parse_date(f["invoice_date"]["value"]), parse_date(f["due_date"]["value"])
         if inv and due and due < inv:
-            issues.append(Issue("warning", "due_date", "due_before_invoice", "due date is before the invoice date"))
+            issues.append(
+                Issue(
+                    "warning",
+                    "due_date",
+                    "due_before_invoice",
+                    "due date is before the invoice date",
+                )
+            )
     elif doc_type is DocType.receipt:
         total, tax = _money(extraction, "total"), _money(extraction, "tax")
         if total is not None and amounts and all(a is not None for a in amounts):
             expected = sum(a for a in amounts if a is not None) + (tax or Decimal(0))
             if abs(expected - total) > tol:
-                issues.append(Issue("warning", "total", "totals_mismatch", f"items + tax = {expected}, but the total is {total}"))
+                issues.append(
+                    Issue(
+                        "warning",
+                        "total",
+                        "totals_mismatch",
+                        f"items + tax = {expected}, but the total is {total}",
+                    )
+                )
     elif doc_type is DocType.id_card:
         dob, exp = parse_date(f["date_of_birth"]["value"]), parse_date(f["expiry_date"]["value"])
         if dob and exp and exp <= dob:
-            issues.append(Issue("error", "expiry_date", "expiry_before_birth", "expiry date is not after the date of birth"))
+            issues.append(
+                Issue(
+                    "error",
+                    "expiry_date",
+                    "expiry_before_birth",
+                    "expiry date is not after the date of birth",
+                )
+            )
         if exp and exp < (today or date.today()):
             issues.append(Issue("warning", "expiry_date", "expired", "the document has expired"))
     return issues

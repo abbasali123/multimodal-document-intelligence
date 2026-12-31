@@ -74,7 +74,9 @@ class OcrPage:
         if not self.lines:
             return 0.0
         weights = [max(1, len(line.text)) for line in self.lines]
-        return sum(line.conf * w for line, w in zip(self.lines, weights, strict=True)) / sum(weights)
+        return sum(line.conf * w for line, w in zip(self.lines, weights, strict=True)) / sum(
+            weights
+        )
 
 
 class OcrEngine(Protocol):
@@ -96,7 +98,9 @@ def word_segments(gray: np.ndarray, box: Box) -> list[tuple[int, int]]:
         return [(x0, x1)]
     bg = np.median(crop)
     ink = np.abs(crop.astype(np.int16) - bg) > 60
-    cols = ink.sum(axis=0) >= max(1, round(0.04 * crop.shape[0]))  # a column counts as ink if a few pixels are dark
+    cols = ink.sum(axis=0) >= max(
+        1, round(0.04 * crop.shape[0])
+    )  # a column counts as ink if a few pixels are dark
     height = y1 - y0
     min_gap = max(5, round(0.28 * height))
     segments: list[tuple[int, int]] = []
@@ -138,8 +142,11 @@ def rebuild_spaces(
         centre = (x0 + x1) / 2
         seg = min(
             range(len(segments)),
-            key=lambda i: -1.0 if segments[i][0] <= centre <= segments[i][1]
-            else abs((segments[i][0] + segments[i][1]) / 2 - centre),
+            key=lambda i: (
+                -1.0
+                if segments[i][0] <= centre <= segments[i][1]
+                else abs((segments[i][0] + segments[i][1]) / 2 - centre)
+            ),
         )
         if out and prev_seg >= 0:
             gap = segments[seg][0] - segments[prev_seg][1] if seg != prev_seg else 0
@@ -222,6 +229,9 @@ class FakeOcrEngine:
             x0, y0, x1, y1 = box
             n = max(1, len(text))
             step = (x1 - x0) / n
-            chars = [OcrChar(ch, round(x0 + i * step), round(x0 + (i + 1) * step)) for i, ch in enumerate(text)]
+            chars = [
+                OcrChar(ch, round(x0 + i * step), round(x0 + (i + 1) * step))
+                for i, ch in enumerate(text)
+            ]
             lines.append(OcrLine(text=text, box=box, conf=conf, chars=chars))
         return OcrPage(lines=lines, width=image.width, height=image.height)

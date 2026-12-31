@@ -141,5 +141,8 @@ def strict_json_schema(model: type[BaseModel]) -> dict[str, Any]:
 def empty_extraction(doc_type: DocType) -> dict[str, Any]:
     """A schema-valid extraction with every field null. Used as the safe fallback."""
     model = EXTRACTION_MODELS[doc_type]
-    fields = {name: {"value": None, "confidence": 0.0} for name in model.model_fields["fields"].annotation.model_fields}  # type: ignore[union-attr]
+    fields = {
+        name: {"value": None, "confidence": 0.0}
+        for name in model.model_fields["fields"].annotation.model_fields
+    }  # type: ignore[union-attr]
     return {"fields": fields, "line_items": []}

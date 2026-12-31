@@ -43,8 +43,14 @@ def decide(
     extraction_failed: bool = False,
 ) -> Route:
     if not has_text or ocr_mean < th.unreadable_ocr_min:
-        return Route("rejected", [f"unreadable: mean OCR confidence {ocr_mean:.2f} is below {th.unreadable_ocr_min:.2f}"
-                                  if has_text else "no text could be read from the page"])
+        return Route(
+            "rejected",
+            [
+                f"unreadable: mean OCR confidence {ocr_mean:.2f} is below {th.unreadable_ocr_min:.2f}"
+                if has_text
+                else "no text could be read from the page"
+            ],
+        )
     reasons: list[str] = []
     if doc_type is DocType.other:
         reasons.append("document type not recognised")
