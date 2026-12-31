@@ -28,7 +28,9 @@ def test_health_config_and_samples(client):
     c, _ = client
     assert c.get("/api/health").json() == {"status": "ok"}
     cfg = c.get("/api/config").json()
-    assert cfg["privacy"]["pii_before_llm"] is True and "id_card" in cfg["privacy"]["local_only_types"]
+    assert (
+        cfg["privacy"]["pii_before_llm"] is True and "id_card" in cfg["privacy"]["local_only_types"]
+    )
     assert cfg["thresholds"]["auto_approve_min"] == 0.9
     assert "invoice" in c.get("/api/samples").json()
 
@@ -44,7 +46,9 @@ def test_upload_processes_and_masks_pii_in_the_detail_view(client, sample_png):
     assert f["bill_to_name"]["value"] == "[NAME]" and f["bill_to_email"]["value"] == "[EMAIL]"
     assert "DE89" not in (f["iban"]["value"] or "")
     assert d["pii"]["counts"]["email"] == 2
-    assert all("text" not in s for s in d["pii"]["spans"]), "span text must not be exposed while originals are disabled"
+    assert all("text" not in s for s in d["pii"]["spans"]), (
+        "span text must not be exposed while originals are disabled"
+    )
     assert [i["description"] for i in d["line_items"]] == ["Data pipeline audit", "Dashboard setup"]
     assert d["sent_external"] == 0
 
@@ -73,7 +77,10 @@ def test_page_images_default_to_redacted_and_originals_are_forbidden(client, sam
 
 def test_upload_validation(client):
     c, _ = client
-    assert c.post("/api/documents", files={"file": ("a.txt", b"hello", "text/plain")}).status_code == 415
+    assert (
+        c.post("/api/documents", files={"file": ("a.txt", b"hello", "text/plain")}).status_code
+        == 415
+    )
     c.app.state.components.settings.max_upload_mb = 0
     big = c.post("/api/documents", files={"file": ("a.png", b"\x89PNG" + b"0" * 10, "image/png")})
     assert big.status_code == 413
@@ -84,8 +91,11 @@ def test_review_queue_and_approve_with_corrections(client, sample_png):
     doc_id = upload(c, sample_png("invoice_mismatch"))
     queue = c.get("/api/review/queue").json()
     assert [q["id"] for q in queue] == [doc_id] and queue[0]["route_reasons"]
-    r = c.post(f"/api/documents/{doc_id}/review", headers={"X-Reviewer": "ana"},
-               json={"action": "approve", "corrections": {"total": "1428.00"}, "note": "typo on the scan"})
+    r = c.post(
+        f"/api/documents/{doc_id}/review",
+        headers={"X-Reviewer": "ana"},
+        json={"action": "approve", "corrections": {"total": "1428.00"}, "note": "typo on the scan"},
+    )
     assert r.status_code == 200
     d = r.json()
     assert d["status"] == "approved" and d["reviewer"] == "ana"
@@ -100,8 +110,17 @@ def test_review_queue_and_approve_with_corrections(client, sample_png):
 def test_review_rejects_unknown_fields_and_can_reject(client, sample_png):
     c, _ = client
     doc_id = upload(c, sample_png("invoice_mismatch"))
-    assert c.post(f"/api/documents/{doc_id}/review", json={"action": "approve", "corrections": {"nope": "1"}}).status_code == 422
-    assert c.post(f"/api/documents/{doc_id}/review", json={"action": "reject"}).json()["status"] == "rejected"
+    assert (
+        c.post(
+            f"/api/documents/{doc_id}/review",
+            json={"action": "approve", "corrections": {"nope": "1"}},
+        ).status_code
+        == 422
+    )
+    assert (
+        c.post(f"/api/documents/{doc_id}/review", json={"action": "reject"}).json()["status"]
+        == "rejected"
+    )
     assert c.post("/api/documents/missing/review", json={"action": "reject"}).status_code == 404
 
 
@@ -109,7 +128,10 @@ def test_reprocess_changes_the_type(client, sample_png):
     c, _ = client
     doc_id = upload(c, sample_png("receipt"))
     assert c.get(f"/api/documents/{doc_id}").json()["doc_type"] == "receipt"
-    assert c.post(f"/api/documents/{doc_id}/reprocess", json={"doc_type": "invoice"}).status_code == 202
+    assert (
+        c.post(f"/api/documents/{doc_id}/reprocess", json={"doc_type": "invoice"}).status_code
+        == 202
+    )
     d = c.get(f"/api/documents/{doc_id}").json()
     assert d["doc_type"] == "invoice" and d["status"] == "needs_review"
 
