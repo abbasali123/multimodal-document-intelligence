@@ -119,3 +119,4 @@ tr.flag td { background: #fffbeb; }
 .formgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .queue-item .reasons { margin-top: 6px; }
 .routing { border-left: 4px solid var(--warn); }
+.routing.ok { border-left-color: var(--good); }

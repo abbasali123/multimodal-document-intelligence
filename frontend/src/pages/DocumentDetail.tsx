@@ -45,9 +45,9 @@ export default function DocumentDetail({ id }: { id: string }) {
       {d.status === "processing" && <p className="muted">Processing… this page refreshes itself.</p>}
 
       {d.route_reasons.length > 0 && (
-        <div className="card routing">
+        <div className={`card routing ${d.status === "needs_review" || d.status === "rejected" ? "" : "ok"}`}>
           <h3>Why this routing</h3>
-          <ul className="reasons">{d.route_reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+          <ul className={d.status === "needs_review" || d.status === "rejected" ? "reasons" : "plain"}>{d.route_reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         </div>
       )}
 
@@ -134,15 +134,15 @@ function FieldsCard({ doc }: { doc: DocDetail }) {
         <thead><tr><th>Field</th><th>Value</th><th>Confidence</th></tr></thead>
         <tbody>
           {doc.fields.map((f) => (
-            <tr key={f.name} className={f.issues.length || f.confidence < 0.9 ? "flag" : ""}>
+            <tr key={f.name} className={f.value !== null && (f.issues.length || f.confidence < 0.9) ? "flag" : ""}>
               <td>{label(f.name)}{f.required && <span className="req">*</span>}</td>
               <td>
-                {f.value ?? <span className="muted">—</span>}
+                {f.value ?? <span className="muted">not found{f.required ? "" : " (optional)"}</span>}
                 {f.redacted && <span className="badge muted tagsp">redacted</span>}
                 {f.corrected && <span className="badge info tagsp">corrected</span>}
                 {f.issues.map((i) => <div key={i} className="warnline small">{i}</div>)}
               </td>
-              <td title={`model ${pct(f.model_confidence)} · grounding ${pct(f.grounding)} · OCR ${pct(f.ocr_confidence)}`}><ConfBar value={f.confidence} /></td>
+              <td title={`model ${pct(f.model_confidence)} · grounding ${pct(f.grounding)} · OCR ${pct(f.ocr_confidence)}`}>{f.value === null && !f.required ? <span className="muted small">n/a</span> : <ConfBar value={f.confidence} />}</td>
             </tr>
           ))}
         </tbody>
