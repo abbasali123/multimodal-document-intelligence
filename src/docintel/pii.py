@@ -17,8 +17,14 @@ from .normalize import iban_ok, luhn_ok
 from .ocr import Box, OcrPage
 
 LABELS = {
-    "email": "EMAIL", "phone": "PHONE", "iban": "IBAN", "credit_card": "CARD",
-    "ssn": "SSN", "date_of_birth": "DOB", "person_name": "NAME", "id_number": "ID_NUMBER",
+    "email": "EMAIL",
+    "phone": "PHONE",
+    "iban": "IBAN",
+    "credit_card": "CARD",
+    "ssn": "SSN",
+    "date_of_birth": "DOB",
+    "person_name": "NAME",
+    "id_number": "ID_NUMBER",
 }
 ALL_TYPES = set(LABELS)
 
@@ -31,13 +37,16 @@ _PHONE_LABELLED = re.compile(
     r"(?:tel|telephone|phone|mobile|cell|fax)\.?\s*[:\-]?\s*(\+?[\d(][\d\s().-]{6,17}\d)", re.I
 )
 _DATE = r"(?:\d{1,2}[./\-]\d{1,2}[./\-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2} [A-Za-z]{3,9},? \d{4}|[A-Za-z]{3,9} \d{1,2},? \d{4})"
-_DOB = re.compile(rf"(?:date of birth|birth date|birthdate|d\.?o\.?b\.?|born)\.?\s*[:\-]?\s*({_DATE})", re.I)
+_DOB = re.compile(
+    rf"(?:date of birth|birth date|birthdate|d\.?o\.?b\.?|born)\.?\s*[:\-]?\s*({_DATE})", re.I
+)
 _NAME = re.compile(
     r"(?:bill(?:ed)? to|full name|given names?|surname|cardholder|customer|attn|name)\s*[:\-]?\s*"
     r"((?:[A-Z][a-zA-Z'\-]+)(?:\s+[A-Z][a-zA-Z'\-]+){1,3})"
 )
 _IDNUM = re.compile(
-    r"(?:document|doc\.?|passport|licen[cs]e|identity|id)\s*(?:no\.?|number|#)?\s*[:\-]?\s*([A-Z0-9]{6,12})\b", re.I
+    r"(?:document|doc\.?|passport|licen[cs]e|identity|id)\s*(?:no\.?|number|#)?\s*[:\-]?\s*([A-Z0-9]{6,12})\b",
+    re.I,
 )
 
 
@@ -51,8 +60,14 @@ class PiiSpan:
     confidence: float
 
     def to_dict(self) -> dict:
-        return {"type": self.type, "line": self.line, "start": self.start, "end": self.end,
-                "text": self.text, "confidence": self.confidence}
+        return {
+            "type": self.type,
+            "line": self.line,
+            "start": self.start,
+            "end": self.end,
+            "text": self.text,
+            "confidence": self.confidence,
+        }
 
 
 def _overlaps(a: tuple[int, int], b: tuple[int, int]) -> bool:
@@ -95,7 +110,9 @@ def detect_line(text: str, line_no: int, wanted: set[str]) -> list[PiiSpan]:
     return found
 
 
-def detect_pii(page: OcrPage, wanted: set[str], known_names: list[str] | None = None) -> list[PiiSpan]:
+def detect_pii(
+    page: OcrPage, wanted: set[str], known_names: list[str] | None = None
+) -> list[PiiSpan]:
     """All PII spans on a page. `known_names` are names found elsewhere (e.g. by the extractor)."""
     spans: list[PiiSpan] = []
     for i, line in enumerate(page.lines):
@@ -104,7 +121,10 @@ def detect_pii(page: OcrPage, wanted: set[str], known_names: list[str] | None = 
         for name in {n.strip() for n in known_names or [] if n and len(n.strip()) > 3}:
             for i, line in enumerate(page.lines):
                 for m in re.finditer(re.escape(name), line.text, re.I):
-                    if not any(s.line == i and _overlaps((m.start(), m.end()), (s.start, s.end)) for s in spans):
+                    if not any(
+                        s.line == i and _overlaps((m.start(), m.end()), (s.start, s.end))
+                        for s in spans
+                    ):
                         spans.append(PiiSpan("person_name", i, m.start(), m.end(), m.group(), 0.85))
     return sorted(spans, key=lambda s: (s.line, s.start))
 
@@ -125,8 +145,8 @@ def redact_image(image: Image.Image, boxes: list[Box]) -> Image.Image:
     return out
 
 
-def mask_text(page: OcrPage, spans: list[PiiSpan]) -> str:
-    """Page text with each PII span replaced by a [LABEL] tag."""
+def mask_lines(page: OcrPage, spans: list[PiiSpan]) -> list[str]:
+    """Each OCR line with PII spans replaced by a [LABEL] tag."""
     by_line: dict[int, list[PiiSpan]] = {}
     for s in spans:
         by_line.setdefault(s.line, []).append(s)
@@ -136,7 +156,11 @@ def mask_text(page: OcrPage, spans: list[PiiSpan]) -> str:
         for s in sorted(by_line.get(i, []), key=lambda s: -s.start):
             text = text[: s.start] + f"[{LABELS[s.type]}]" + text[s.end :]
         lines.append(text)
-    return "\n".join(lines)
+    return lines
+
+
+def mask_text(page: OcrPage, spans: list[PiiSpan]) -> str:
+    return "\n".join(mask_lines(page, spans))
 
 
 def mask_value(value: str | None, spans: list[PiiSpan]) -> str | None:

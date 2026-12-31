@@ -37,8 +37,8 @@ class _Page:
     def text(self, xy: tuple[int, int], s: str, size: int = 28, fill: str = "#111") -> None:
         f = _font(size)
         self.d.text(xy, s, font=f, fill=fill)
-        l, t, r, b = self.d.textbbox(xy, s, font=f)
-        self.lines.append((s, (l, t, r, b)))
+        x0, y0, x1, y1 = self.d.textbbox(xy, s, font=f)
+        self.lines.append((s, (x0, y0, x1, y1)))
 
     def rule(self, y: int, x0: int = 60, x1: int | None = None) -> None:
         self.d.line([(x0, y), ((x1 or self.img.width - 60), y)], fill="#999", width=2)
@@ -63,7 +63,10 @@ def _invoice(total_override: str | None = None, kind: str = "invoice") -> Sample
     p.text((640, 560), "Qty", 28, "#444")
     p.text((780, 560), "Unit price", 28, "#444")
     p.text((1000, 560), "Amount", 28, "#444")
-    items = [("Data pipeline audit", "2", "450.00", "900.00"), ("Dashboard setup", "1", "300.00", "300.00")]
+    items = [
+        ("Data pipeline audit", "2", "450.00", "900.00"),
+        ("Dashboard setup", "1", "300.00", "300.00"),
+    ]
     y = 620
     for desc, qty, unit, amt in items:
         p.text((60, y), desc, 28)
@@ -79,10 +82,16 @@ def _invoice(total_override: str | None = None, kind: str = "invoice") -> Sample
     p.text((60, y + 260), "Payment by transfer to IBAN DE89 3704 0044 0532 0130 00", 26, "#444")
     p.text((60, y + 300), "Thank you for your business.", 26, "#444")
     truth = {
-        "vendor_name": "Northwind Analytics GmbH", "invoice_number": "INV-2043",
-        "invoice_date": "2026-03-14", "due_date": "2026-04-13", "currency": "EUR",
-        "subtotal": "1200.00", "tax": "228.00", "total": total.replace(",", ""),
-        "bill_to_name": "Jane Roe", "bill_to_email": "jane.roe@example.com",
+        "vendor_name": "Northwind Analytics GmbH",
+        "invoice_number": "INV-2043",
+        "invoice_date": "2026-03-14",
+        "due_date": "2026-04-13",
+        "currency": "EUR",
+        "subtotal": "1200.00",
+        "tax": "228.00",
+        "total": total.replace(",", ""),
+        "bill_to_name": "Jane Roe",
+        "bill_to_email": "jane.roe@example.com",
         "iban": "DE89370400440532013000",
     }
     desc = {
@@ -98,7 +107,12 @@ def _receipt() -> SampleDoc:
     p.text((200, 105), "27 Harbour Road", 24, "#555")
     p.text((60, 170), "Date: 2026-03-02   Time: 18:41", 26)
     p.rule(220, 60, 740)
-    rows = [("Oat milk 1L", "2.40"), ("Sourdough loaf", "4.10"), ("Olive oil 500ml", "9.80"), ("Coffee beans 250g", "7.50")]
+    rows = [
+        ("Oat milk 1L", "2.40"),
+        ("Sourdough loaf", "4.10"),
+        ("Olive oil 500ml", "9.80"),
+        ("Coffee beans 250g", "7.50"),
+    ]
     y = 250
     for name, price in rows:
         p.text((60, y), name, 26)
@@ -110,10 +124,21 @@ def _receipt() -> SampleDoc:
     p.text((60, y + 160), "Card: 4242 4242 4242 4242", 26)
     p.text((60, y + 205), "Thank you!", 26, "#555")
     truth = {
-        "merchant": "Blue Bottle Market", "date": "2026-03-02", "currency": "GBP",
-        "total": "25.47", "tax": "1.67", "card_number": "4242424242424242",
+        "merchant": "Blue Bottle Market",
+        "date": "2026-03-02",
+        "currency": "GBP",
+        "total": "25.47",
+        "tax": "1.67",
+        "card_number": "4242424242424242",
     }
-    return SampleDoc("receipt", "receipt", p.img, truth, "A till receipt that prints a full card number.", p.lines)
+    return SampleDoc(
+        "receipt",
+        "receipt",
+        p.img,
+        truth,
+        "A till receipt that prints a full card number.",
+        p.lines,
+    )
 
 
 def _id_card() -> SampleDoc:
@@ -126,16 +151,28 @@ def _id_card() -> SampleDoc:
     p.text((50, 370), "Nationality: Portuguese", 32)
     p.text((50, 480), "Issued by the Municipality of Porto", 24, "#555")
     truth = {
-        "full_name": "Maria Santos", "document_number": "X1234567", "date_of_birth": "1991-08-03",
-        "expiry_date": "2030-06-12", "nationality": "Portuguese",
+        "full_name": "Maria Santos",
+        "document_number": "X1234567",
+        "date_of_birth": "1991-08-03",
+        "expiry_date": "2030-06-12",
+        "nationality": "Portuguese",
     }
-    return SampleDoc("id_card", "id_card", p.img, truth, "An identity card: every key field is personal data.", p.lines)
+    return SampleDoc(
+        "id_card",
+        "id_card",
+        p.img,
+        truth,
+        "An identity card: every key field is personal data.",
+        p.lines,
+    )
 
 
 def _degrade(doc: SampleDoc, seed: int = 7) -> SampleDoc:
     """A photo-like scan: slightly rotated, blurred, noisy and low contrast."""
     rnd = random.Random(seed)
-    img = doc.image.rotate(1.6, resample=Image.BICUBIC, fillcolor="white").filter(ImageFilter.GaussianBlur(2.4))
+    img = doc.image.rotate(1.6, resample=Image.BICUBIC, fillcolor="white").filter(
+        ImageFilter.GaussianBlur(2.4)
+    )
     px = img.load()
     assert px is not None
     for _ in range(img.width * img.height // 18):
@@ -143,7 +180,14 @@ def _degrade(doc: SampleDoc, seed: int = 7) -> SampleDoc:
         v = rnd.randrange(90, 200)
         px[x, y] = (v, v, v)
     img = Image.blend(img, Image.new("RGB", img.size, (170, 170, 170)), 0.35)
-    return SampleDoc("invoice_blurry", doc.doc_type, img, doc.truth, "A blurry, noisy phone photo of an invoice.", [])
+    return SampleDoc(
+        "invoice_blurry",
+        doc.doc_type,
+        img,
+        doc.truth,
+        "A blurry, noisy phone photo of an invoice.",
+        [],
+    )
 
 
 def make_sample(kind: str) -> SampleDoc:

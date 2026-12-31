@@ -82,15 +82,24 @@ class OpenAIExtractor:
             text += "\n\nYour previous answer was rejected:\n- " + "\n- ".join(previous_errors)
         content: list[dict[str, Any]] = [{"type": "text", "text": text}]
         for img in images[:3]:
-            content.append({"type": "image_url", "image_url": {"url": _data_url(img), "detail": "high"}})
+            content.append(
+                {"type": "image_url", "image_url": {"url": _data_url(img), "detail": "high"}}
+            )
         resp = await self.client.chat.completions.create(
             model=self.model,
             temperature=0,
             max_tokens=1800,
-            messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": content}],
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": content},
+            ],
             response_format={
                 "type": "json_schema",
-                "json_schema": {"name": f"{doc_type.value}_extraction", "strict": True, "schema": schema},
+                "json_schema": {
+                    "name": f"{doc_type.value}_extraction",
+                    "strict": True,
+                    "schema": schema,
+                },
             },
         )
         self.usage.calls += 1
@@ -140,10 +149,13 @@ class RuleExtractor:
     def parse(self, doc_type: DocType, text: str) -> dict[str, Any]:
         out = empty_extraction(doc_type)
         f = out["fields"]
+        text = "\n".join(r for r in text.splitlines() if not r.startswith("--- page"))
         rows = [r for r in text.splitlines() if r.strip()]
         if doc_type is DocType.invoice:
             f["vendor_name"] = self._f(re.split(r"\s{2,}", rows[0])[0] if rows else None, 0.85)
-            f["invoice_number"] = self._f(_first(r"Invoice\s*(?:No\.?|Number|#)\s*:?\s*([A-Z0-9][A-Z0-9\-/]+)", text))
+            f["invoice_number"] = self._f(
+                _first(r"Invoice\s*(?:No\.?|Number|#)\s*:?\s*([A-Z0-9][A-Z0-9\-/]+)", text)
+            )
             f["invoice_date"] = self._f(_first(r"Invoice\s*date\s*:\s*(.+?)(?:\s{2,}|$)", text))
             f["due_date"] = self._f(_first(r"Due\s*date\s*:\s*(.+?)(?:\s{2,}|$)", text))
             sub, _ = self._money("Subtotal", text)
@@ -153,7 +165,9 @@ class RuleExtractor:
             f["currency"] = self._f(cur)
             f["bill_to_name"] = self._f(_first(r"^\s*Name\s*:\s*(.+?)(?:\s{2,}|$)", text), 0.88)
             f["bill_to_email"] = self._f(_first(r"Email\s*:\s*(\S+@\S+)", text))
-            f["iban"] = self._f(_first(r"\b([A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?)\b", text, re.M))
+            f["iban"] = self._f(
+                _first(r"\b([A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?)\b", text, re.M)
+            )
             out["line_items"] = self._invoice_items(rows)
         elif doc_type is DocType.receipt:
             f["merchant"] = self._f(re.split(r"\s{2,}", rows[0])[0] if rows else None, 0.85)
@@ -163,14 +177,22 @@ class RuleExtractor:
             f["total"], f["tax"], f["currency"] = self._f(total), self._f(tax), self._f(cur or tcur)
             f["card_number"] = self._f(_first(r"Card\s*:\s*([\d ]{12,23}|\[[A-Z_]+\])", text))
             out["line_items"] = [
-                {"description": m.group(1).strip(), "quantity": None, "unit_price": None, "amount": m.group(2), "confidence": 0.9}
+                {
+                    "description": m.group(1).strip(),
+                    "quantity": None,
+                    "unit_price": None,
+                    "amount": m.group(2),
+                    "confidence": 0.9,
+                }
                 for r in rows
                 if (m := re.fullmatch(r"([A-Za-z][A-Za-z0-9 .'\-]+?)\s{2,}(\d+\.\d{2})", r.strip()))
             ]
         elif doc_type is DocType.id_card:
             f["full_name"] = self._f(_first(r"(?:Full name|Name)\s*:\s*(.+?)(?:\s{2,}|$)", text))
             f["document_number"] = self._f(_first(r"Document\s*(?:No\.?|Number)\s*:\s*(\S+)", text))
-            f["date_of_birth"] = self._f(_first(r"(?:Date of birth|DOB)\s*:\s*(.+?)(?:\s{2,}|$)", text))
+            f["date_of_birth"] = self._f(
+                _first(r"(?:Date of birth|DOB)\s*:\s*(.+?)(?:\s{2,}|$)", text)
+            )
             f["expiry_date"] = self._f(_first(r"Expiry\s*date\s*:\s*(.+?)(?:\s{2,}|$)", text))
             f["nationality"] = self._f(_first(r"Nationality\s*:\s*(.+?)(?:\s{2,}|$)", text))
         return out
@@ -188,8 +210,15 @@ class RuleExtractor:
             if in_table:
                 parts = re.split(r"\s{2,}", r.strip())
                 if len(parts) >= 4:
-                    items.append({"description": parts[0], "quantity": parts[1], "unit_price": parts[2],
-                                  "amount": parts[3], "confidence": 0.9})
+                    items.append(
+                        {
+                            "description": parts[0],
+                            "quantity": parts[1],
+                            "unit_price": parts[2],
+                            "amount": parts[3],
+                            "confidence": 0.9,
+                        }
+                    )
         return items
 
 
@@ -198,7 +227,14 @@ class RuleExtractor:
 _KEYWORDS: dict[DocType, list[str]] = {
     DocType.invoice: ["invoice", "bill to", "due date", "subtotal", "amount due", "iban"],
     DocType.receipt: ["receipt", "thank you", "card:", "change", "cashier", "total:"],
-    DocType.id_card: ["identity", "passport", "date of birth", "document no", "nationality", "surname"],
+    DocType.id_card: [
+        "identity",
+        "passport",
+        "date of birth",
+        "document no",
+        "nationality",
+        "surname",
+    ],
 }
 
 
@@ -208,7 +244,7 @@ def classify(ocr_text: str) -> tuple[DocType, float]:
     scores = {d: sum(1 for k in kws if k in t) for d, kws in _KEYWORDS.items()}
     best = max(scores, key=lambda d: scores[d])
     second = sorted(scores.values())[-2]
-    if scores[best] < 2:
-        return DocType.other, 0.3
+    if scores[best] == 0:
+        return DocType.other, 0.2
     margin = scores[best] - second
-    return best, min(0.99, 0.55 + 0.1 * scores[best] + 0.1 * margin)
+    return best, min(0.99, 0.3 + 0.12 * scores[best] + 0.1 * margin)
